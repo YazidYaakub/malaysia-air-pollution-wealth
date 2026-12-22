@@ -45,7 +45,7 @@ The map shows PM2.5 and wealth with district boundaries, as bubbles or a heatmap
 
 ## Predicting PM2.5
 
-This part asks whether a model can predict PM2.5 using only location and wealth. It was built with AI help (Claude) for the CSC649 course.
+This part asks whether a model can predict PM2.5 using only location and wealth.
 
 The map is cut into 0.5° squares (about 55 km), and whole squares are kept for testing, so each model is scored on areas it has not seen.
 
