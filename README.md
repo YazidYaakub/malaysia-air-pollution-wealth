@@ -1,168 +1,140 @@
-# Air Pollution and Wealth in Malaysia: A Geospatial Analysis
+# Air Pollution and Wealth in Malaysia
 
-> **Replicating findings from [Behrer & Heft-Neal (2024)](https://www.nature.com/articles/s41893-023-01254-x) published in *Nature Sustainability* for Malaysia**
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![Jupyter](https://img.shields.io/badge/Jupyter-Notebook-F37626?logo=jupyter&logoColor=white)
+![pandas](https://img.shields.io/badge/pandas-data-150458?logo=pandas&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-models-F7931E?logo=scikitlearn&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 
----
+A student project that looks at how wealth and air pollution (PM2.5) are related across Malaysia, and tests how well PM2.5 can be predicted from location and wealth. The first part follows the idea of [Behrer & Heft-Neal (2024)](https://www.nature.com/articles/s41893-023-01254-x), applied to Malaysia only.
 
-## Overview
+**Contents:** [Summary](#summary) | [Wealth and pollution](#wealth-and-pollution) | [Predicting PM2.5](#predicting-pm25) | [Data](#data) | [Run it yourself](#run-it-yourself) | [Limitations](#limitations) | [Project files](#project-files)
 
-This project investigates the relationship between **wealth distribution** and **air pollution exposure** across Malaysia, replicating the methodology from Behrer & Heft-Neal's groundbreaking 2024 study in *Nature Sustainability*.
+## Summary
 
-### The Research Question
+| Question | Result |
+|---|---|
+| Are wealthier areas more polluted? | On average, yes. The richest quarter of locations has about 24% higher PM2.5 than the poorest (16.7 vs 13.4 μg/m³). The correlation is moderate (r = 0.43). |
+| Is any location within the WHO guideline? | No. All 18,147 locations are above the yearly guideline of 5 μg/m³. |
+| Can PM2.5 be predicted from location and wealth? | Partly. The best model reaches R² = 0.80 on areas it has not seen, but guesses too low in the most polluted places. |
 
-**Do wealthier areas in Malaysia experience higher air pollution?**
+## Wealth and pollution
 
-Contrary to what's typically observed in high-income countries (where poorer communities face higher pollution), this analysis explores whether Malaysia follows the pattern found in most low- and middle-income countries (LMICs), where economic opportunities and pollution are both concentrated in urban centers.
+![Wealth vs pollution](plots/correlation_plot.png)
+*PM2.5 tends to rise with the Relative Wealth Index (RWI), with a lot of spread around the trend.*
 
----
+![PM2.5 by wealth quartile](plots/quartile_comparison.png)
+*Average PM2.5 for each wealth quartile. The dashed line is the WHO guideline.*
 
-## Key Findings
+A likely reason is that wealth and pollution both gather in cities. This is a pattern in the data, not proof that one causes the other.
 
-### Wealthier areas experience **34% higher air pollution**
+<details>
+<summary>PM2.5 by region</summary>
 
-- **Positive correlation** between wealth and PM2.5 pollution (r = 0.43, p < 0.001)
-- **18,147 locations** analyzed across Malaysia
-- **All areas exceed WHO guidelines** (5 μg/m³ annual mean)
-- Richest quartile: ~17 μg/m³ vs Poorest quartile: ~13 μg/m³
+![Regional analysis](plots/regional_analysis.png)
 
----
+The region names here come from simple cuts on latitude and longitude, so some are wrong. For example, Kuala Lumpur is labelled "Southern". Treat this chart as a rough view only.
 
-## Visualizations
+</details>
 
-### Correlation Analysis
-![Wealth vs Pollution Correlation](plots/correlation_plot.png)
-*Positive relationship between wealth (RWI) and air pollution (PM2.5). Each hexagon represents the density of data points at that location.*
-
-### Wealth Quartile Comparison
-![PM2.5 by Wealth Quartile](plots/quartile_comparison.png)
-*Wealthier areas (Q4) experience significantly higher PM2.5 pollution than poorer areas (Q1). All areas exceed WHO air quality guidelines.*
-
-### Regional Patterns
-![Regional Analysis](plots/regional_analysis.png)
-*Distribution of PM2.5 levels across different regions of Malaysia. The wealth-pollution relationship varies by geography, with urban centers showing the strongest correlation.*
-
-### Interactive Map
-
+### Interactive map
 
 https://github.com/user-attachments/assets/16e312e9-8c84-468a-a561-ac46412c6230
 
+The map shows PM2.5 and wealth with district boundaries, as bubbles or a heatmap. See [Run it yourself](#run-it-yourself) to open it.
 
-*Explore the geographic distribution of pollution and wealth across Malaysia with an interactive map featuring district-level boundaries, hover tooltips, and multiple visualization modes (bubble map and heatmap).*
+## Predicting PM2.5
 
----
+This part asks whether a model can predict PM2.5 using only location and wealth. It was built with AI help (Claude) for the CSC649 course.
 
-## How I Did It
+The map is cut into 0.5° squares (about 55 km), and whole squares are kept for testing, so each model is scored on areas it has not seen.
 
-### Data Sources
+| Model | MAE (μg/m³) | RMSE (μg/m³) | R² |
+|---|---|---|---|
+| Baseline: Linear Regression | 1.95 | 2.79 | 0.48 |
+| Baseline: Random Forest | 1.18 | 1.88 | 0.76 |
+| Linear Regression + neighbourhood features | 1.89 | 2.68 | 0.53 |
+| **Random Forest + neighbourhood features, tuned** | **1.09** | **1.76** | **0.80** |
+| Gradient Boosting + neighbourhood features, tuned | 1.18 | 1.82 | 0.78 |
 
-**1. Relative Wealth Index (RWI)**
-- Source: Meta Data for Good
-- 18,147 locations across Malaysia
-- ~2.4 km resolution
+The neighbourhood features describe how built-up and how wealthy the surrounding 10, 25 and 50 km are.
 
-**2. PM2.5 Satellite Data**
-- Source: WUSTL Atmospheric Composition Analysis Group
-- Global coverage at 0.01° resolution (~1.1 km)
-- Annual average for 2021
+- **The split matters.** With an ordinary random split, the baseline Random Forest scores R² = 0.97, because test points sit right beside training points. On unseen areas it scores 0.76.
+- **Location matters most.** The wealth of the surrounding 10 km matters more than the wealth of the exact spot.
+- **Main weakness.** Where PM2.5 is above 20 μg/m³, the best model guesses about 2.5 μg/m³ too low on average.
 
-### Analysis Pipeline
+![Error analysis](plots/ml_error_analysis.png)
+*Left: predictions fall below the line at high PM2.5. Right: many of the largest errors (dark blue) are around the Klang Valley.*
 
-1. **Spatial Matching** - Used K-D tree algorithm to match each wealth location to the nearest PM2.5 measurement (mean distance: 0.42 km)
+<details>
+<summary>More charts: model comparison and feature importance</summary>
 
-2. **Statistical Analysis** - Calculated correlation, linear regression, and quartile-based comparisons
+![Model comparison](plots/ml_model_comparison.png)
 
-3. **Visualization** - Created interactive dashboards and publication-quality plots to communicate findings
+![Feature importance](plots/ml_feature_importance.png)
 
----
+</details>
 
-## Tech Stack
+## Data
 
-### Data Processing
-- **Python** - Core programming language
-- **Pandas** - Data manipulation and analysis
-- **NumPy** - Numerical computations
-- **Xarray** - Multi-dimensional geospatial data handling
-- **NetCDF4** - Climate/environmental data format
-- **SciPy** - K-D tree spatial indexing and statistical functions
+| Data | Source | Details |
+|---|---|---|
+| Relative Wealth Index (RWI) | Meta Data for Good | 18,147 locations, about 2.4 km resolution |
+| PM2.5 | WUSTL Atmospheric Composition Analysis Group (V6.GL.02.04) | Satellite-based yearly average for 2021, 0.01° grid (about 1.1 km) |
 
-### Visualization
-- **Plotly** - Interactive web-based dashboards
-- **Matplotlib** - Publication-quality static plots
-- **Seaborn** - Statistical visualizations
-- **Leaflet.js** - Interactive maps with basemap tiles
+Each wealth location was matched to its nearest PM2.5 grid point using a K-D tree (average distance 0.42 km). The merged data is in `malaysia_rwi_pm25_merged.csv`.
 
-### Development
-- **Jupyter Notebook** - Interactive analysis and exploration
-  
----
+## Run it yourself
 
-## Project Files
-```
-📁 malaysia-air-pollution-wealth/
-├── analysis.ipynb                    # Main analysis notebook
-├── malaysia_map_interactive.html    # Interactive geographic map
-├── dashboard.html                    # 6-panel analysis dashboard
-├── 📁 plots/
-│   ├── correlation_plot.png            # Wealth vs pollution scatter
-│   ├── quartile_comparison.png         # Quartile bar chart
-│   └── regional_analysis.png           # Regional box plots
-├── malaysia_rwi_pm25_merged.csv     # Processed dataset
-└── README.md                       
-```
-
----
-
-## Key Takeaway
-
-This analysis reveals a critical environmental justice issue in Malaysia: **economic opportunity comes at the cost of air quality**. Unlike wealthy nations where affluent residents can afford cleaner neighborhoods, in Malaysia (and most LMICs), people must choose between accessing jobs and services in polluted urban centers or living in cleaner but economically isolated areas.
-
-Understanding these patterns is essential for policymakers to design interventions that promote both economic development and environmental health.
-
----
-
-## 🔗 Connect
-
-[LinkedIn](https://www.linkedin.com/in/yazidyaakub/)  
-
----
-## ⚠️ Important Notes
-
-### Data Year
-This analysis uses **2021 data** for both:
-- **PM2.5 measurements** - Annual average for 2021
-- **Relative Wealth Index (RWI)** - 2021 estimates
-
-Results reflect the wealth-pollution relationship as of 2021 and may not represent current conditions.
-
-### Running the Interactive Map
-
-The interactive map (`malaysia_map_interactive.html`) requires a local web server to function properly due to browser security restrictions.
-
-**To view the interactive map:**
 ```bash
-# Navigate to the project directory
+git clone https://github.com/YazidYaakub/malaysia-air-pollution-wealth.git
 cd malaysia-air-pollution-wealth
+```
 
-# Start a local server (Python 3)
+**Prediction notebook** (uses the merged CSV in this repository, takes a few minutes):
+
+```bash
+pip install numpy pandas matplotlib seaborn scikit-learn notebook
+jupyter notebook ml/air_pollution_prediction.ipynb
+```
+
+**Interactive map.** The district boundary file is not included in this repository. Download the Malaysia ADM2 boundaries from [geoBoundaries](https://www.geoboundaries.org), save the file as `geoBoundaries-MYS-ADM2.geojson` in the project folder, then start a local server:
+
+```bash
 python -m http.server 8000
-
-# Or for Python 2
-python -m SimpleHTTPServer 8000
 ```
 
-Then open your browser and go to:
+Then open <http://localhost:8000/malaysia_map_interactive.html>.
+
+`analysis.ipynb` also needs the original RWI and PM2.5 files, which are not included here.
+
+## Limitations
+
+- PM2.5 is a satellite-based estimate, not a ground sensor reading. RWI is also an estimate.
+- The PM2.5 data covers 2021 only and may not reflect current conditions.
+- The models have no data on traffic, industry, weather or haze, so they should not be used alone to decide which places are safe.
+- The values describe areas, not individual people.
+
+## Project files
+
 ```
-http://localhost:8000/malaysia_map_interactive.html
+malaysia-air-pollution-wealth/
+├── analysis.ipynb                      # Wealth and pollution analysis
+├── ml/
+│   └── air_pollution_prediction.ipynb  # PM2.5 prediction
+├── malaysia_rwi_pm25_merged.csv        # Merged dataset
+├── malaysia_map_interactive.html       # Interactive map
+├── dashboard.html                      # Dashboard with six charts
+├── plots/                              # Charts used in this README
+└── LICENSE
 ```
 
-**Note:** Simply opening the HTML file directly (double-clicking) will not work due to CORS restrictions.
+## Reference
 
----
+Behrer, A. P., & Heft-Neal, S. (2024). Higher air pollution in wealthy districts of most low- and middle-income countries. *Nature Sustainability*. https://doi.org/10.1038/s41893-023-01254-x
 
-<p align="center">
-  <i>Exploring the intersection of wealth and environmental health through data science</i>
-</p>
+## Author
 
-<p align="center">
-  ⭐ If you find this project interesting, please consider giving it a star!
-</p>
+Yazid Yaakub, [LinkedIn](https://www.linkedin.com/in/yazidyaakub/)
+
+The code is under the [MIT License](LICENSE). The source data belongs to its providers.
